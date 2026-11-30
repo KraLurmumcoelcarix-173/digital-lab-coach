@@ -23,7 +23,7 @@ from dlc.web.server import app
 client = TestClient(app)
 
 _AND = "data/sample_circuits/tier1_minimal/single_and.dig"
-_CALC = "data/sample_circuits/30_bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
+_CALC = "data/sample_circuits/Bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
 
 _needs_jar = pytest.mark.skipif(
     find_digital_jar() is None, reason="Digital.jar not configured",
@@ -81,7 +81,7 @@ def test_synthetic_headers_follow_inputs_clock_outputs_order(tmp_path):
     c = parse_dig_file(str(_and_without_testcase(tmp_path)))
     assert synthetic_headers_for(c) == ["A", "B", "Y"]
     # the sequential sample: inputs, then the clock, then the outputs
-    c2 = parse_dig_file("data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig")
+    c2 = parse_dig_file("data/sample_circuits/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig")
     h = synthetic_headers_for(c2)
     spec = extract_test_specs(c2)[0]
     assert h == list(spec.headers)

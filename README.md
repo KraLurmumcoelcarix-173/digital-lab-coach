@@ -169,7 +169,8 @@ GPL-3.0. See LICENSE.
 ## Upstream
 
 Built to read .dig files produced by [Digital](https://github.com/hneemann/Digital),
-an open-source educational circuit simulator (GPL-3.0).
+an open-source educational circuit simulator (GPL-3.0). DLC is built and tested
+against Digital v0.31.
 
 ## Acknowledgement 
 

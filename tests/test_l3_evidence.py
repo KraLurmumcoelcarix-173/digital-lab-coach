@@ -19,7 +19,7 @@ from dlc.parser.netlist import build_netlist
 from dlc.sim.simulator import simulate_sequential
 from dlc.testing.spec import TestSpec, extract_test_specs
 
-_BENCH = "data/sample_circuits/30_bug_benchmark"
+_BENCH = "data/sample_circuits/Bug_benchmark"
 _BUG1 = f"{_BENCH}/bug1_meaningless_mux_in3/tier3_calculator.dig"
 _BUG3 = f"{_BENCH}/bug3_wrong_cin/Wrong_cin.dig"
 _BUG4 = f"{_BENCH}/bug4_missing_pipeline/Missing_pipeline.dig"
@@ -448,7 +448,7 @@ def test_address_input_drivers_traces_selector_gates():
     assert _address_input_drivers(circuit, netlist, 10, 0, rows) is None
 
 
-_BUG9 = ("data/sample_circuits/30_bug_benchmark/bug9_swapped_select_gate/"
+_BUG9 = ("data/sample_circuits/Bug_benchmark/bug9_swapped_select_gate/"
          "mini_alu_swapped_gate.dig")
 
 
@@ -486,7 +486,7 @@ def test_payload_sends_nothing_twice():
                for n in payload["suspects"]["notes"])
 
 
-_BUG10 = ("data/sample_circuits/30_bug_benchmark/bug10_writeback_select_swapped/"
+_BUG10 = ("data/sample_circuits/Bug_benchmark/bug10_writeback_select_swapped/"
           "writeback_swapped.dig")
 
 

@@ -7,8 +7,8 @@ from dlc.sim.simulator import simulate_sequential
 from dlc.testing.spec import extract_test_specs, match_variables_to_io
 from dlc.l3.localizer import localize, merge_reports
 
-_BUG3 = "data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
-_BUG1 = "data/sample_circuits/30_bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
+_BUG3 = "data/sample_circuits/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
+_BUG1 = "data/sample_circuits/Bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
 
 
 def _masked_eq(found, expected, width):
@@ -156,7 +156,7 @@ from dlc.l3.evidence import _expected_ints, net_names_map, stuck_components
 from dlc.l3.localizer import witness_steer
 from dlc.sim.simulator import simulate_rows
 
-_BUG9 = ("data/sample_circuits/30_bug_benchmark/bug9_swapped_select_gate/"
+_BUG9 = ("data/sample_circuits/Bug_benchmark/bug9_swapped_select_gate/"
          "mini_alu_swapped_gate.dig")
 _BUG9_DEAD_GATE = 12
 

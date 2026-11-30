@@ -7,7 +7,7 @@ from dlc.web.server import app
 
 client = TestClient(app)
 
-_BUG3 = "data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
+_BUG3 = "data/sample_circuits/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
 
 
 @pytest.fixture(autouse=True)

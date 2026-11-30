@@ -127,19 +127,15 @@ Digital does NOT flag multi-driver on load. The error only surfaces at simulatio
 ### Wire endpoint degree as a pin-vs-routing classifier
 
 A wire endpoint at coord X is **degree N** if N wires terminate there. Used by net builder:
-- Degree 1 = a real pin location (exactly one wire ends there). Candidates for snapping or implicit-pin attachment.
+- Degree 1 = a real pin location (exactly one wire ends there). Candidates for implicit-pin attachment.
 - Degree ≥ 2 = L-bend or T-junction routing point. Excluded from implicit-pin assignment to prevent misclaim.
 
-### Pin snap / implicit attachment
+### Pin attachment
 
-The net builder uses two-stage pin attachment:
+The net builder attaches pins in two stages:
 
-1. **Predicted-pin snap** (for known-geometry elements): for each (pin, endpoint) pair within `PIN_SNAP_TOLERANCE` (Manhattan distance ≤ 30), build all triples sorted by distance. Walk in sorted order and claim each pair only if neither side already claimed. Multiple pins at the *exact same coord* (distance 0) can share an endpoint.
+1. **Exact position** (for known-geometry elements): a pin joins the net at exactly its own position. A wire end, a tunnel or another pin at that position is connected to it; anything else is not, however close. A pin with nothing at its position gets a net of its own and is reported as unconnected. This is Digital's rule: its test runner refuses a circuit whose wire stops one grid step short of a pin ("Nothing connected to input ...", "No output connected to a wire ...", "A tunnel ... is not connected!"), and it accepts two pins that touch and a tunnel placed straight on a pin without a wire, which is how students wire a Clock through a tunnel. A pin on the middle of a wire is not connected either.
 2. **Implicit-pin attach** (for no-geometry components, mostly subcircuit references): unclaimed degree-1 endpoints get assigned to the nearest no-geometry component within `IMPLICIT_PIN_RADIUS` (= 500). Per-instance cap = `child.inputs() + child.outputs()`; if more endpoints claim the instance than the cap allows, the farthest are dropped.
-3. **Co-located output rescue**: if a predicted output-direction pin doesn't snap to a wire endpoint but its exact coord is already part of a known net (most commonly because a Tunnel was placed directly on the pin with no connecting wire), the pin joins that net as a driver. This is how students wire Clock-through-tunnel in pipelined circuits, and applies to any output pin not just Clock.
-
-4. **The snap turns with the component.** An input pin may take an endpoint that is at most one grid step away along its own pin row and exactly on it across: for an unrotated component that is an exact x and |dy| ≤ 20, for one turned by 90° or 270° it is an exact y and |dx| ≤ 20. With the offsets exact the snap is a safety net only; on the 88 sample circuits no pin needs it.
-5. **A tunnel on a pin belongs to that pin.** Digital joins a tunnel placed straight on a pin without a wire. No other, unwired output may claim that tunnel for being one grid step away.
 
 Dangling **outputs** are dropped from the netlist (they're not errors — just unused). Dangling **inputs** are kept as singleton nets so F5 can detect them as bugs.
 
@@ -157,7 +153,7 @@ Dangling **outputs** are dropped from the netlist (they're not errors — just u
 | **Wrong op-encoding**  | ✗ | ✓ |
 | **Routing accident through unrelated pin coord** | ✓ catches (multi-driver) but cannot explain | ✓ explains |
 
-The ablation contrast (Layer 1 alone vs Layer 1+3 vs Layer 3 alone) is the project's central evaluation. The 30 bug benchmark is split across all three columns.
+The ablation contrast (Layer 1 alone vs Layer 1+3 vs Layer 3 alone) is the project's central evaluation. The bug benchmark is split across all three columns.
 
 ## Digital UI Features Relevant to Students
 
@@ -253,16 +249,20 @@ a circuit Digital accepts.
   four display formats, the bit extender and the splitter at their
   defaults.
 
+Changed afterwards, the opposite kind (a mistake DLC did not report):
+
+- **A wire end near a pin.** DLC used to attach an input pin to a wire
+  end up to one grid step away along its pin row, and an output pin to a
+  free wire end or a tunnel up to 30 away. Digital attaches only at the
+  exact position, so DLC hid real "the wire does not reach the pin"
+  mistakes. Pins are now attached at their exact position only
+  (`_attach_pins_at_their_positions` in `dlc/parser/netlist.py`).
+  `tests/test_netlist_exact_pins.py` holds 16 small circuits with
+  Digital's own answer for each; with Digital.jar configured it asks
+  Digital again.
+
 Not changed, known gaps (each can still give a wrong reading):
 
-- **A wire end near a pin.** DLC still attaches an input pin to a wire
-  end up to one grid step away along its pin row, and an output pin to a
-  free wire end up to 30 away (`_assign_endpoints_to_pins`). Digital
-  attaches only at the exact position. This predates the recorded pin
-  table and now mostly hides real "wire does not reach the pin" mistakes;
-  it can also invent a short between a stray wire end and an unused
-  output. Removing it changes how every connection is decided, so it
-  needs its own pass with `oracle.py check` on real lab files.
 - No finding when the two sides of a splitter do not add up (Digital
   refuses it and says so).
 - Tunnel names are compared untrimmed (Digital's editor trims them, so
@@ -293,6 +293,10 @@ exactly as Digital does. State after this change, Digital v0.31:
   on 18 that Digital accepts, all from two deliberate rules (17 feedback
   loops through gates, 1 duplicated In/Out labels); DLC misses none.
   Before the change 32 of 86 had an error finding, 8 of them false.
+- Attaching pins at the exact position only left every number above
+  unchanged. Of the 321 circuits one changed its findings, a generic
+  circuit that DLC does not support. On the 88 sample circuits the nets,
+  the findings and the replayed test values are identical.
 
 `oracle.py record tests/fixtures/digital_v0_31_pins.json` rewrites the
 recorded pin positions; it now includes splitters left at their defaults,

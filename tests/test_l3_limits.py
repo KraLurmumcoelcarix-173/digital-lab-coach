@@ -15,7 +15,7 @@ from dlc.web.server import app
 
 client = TestClient(app)
 
-_CALC_DIR = "data/sample_circuits/30_bug_benchmark/bug1_meaningless_mux_in3"
+_CALC_DIR = "data/sample_circuits/Bug_benchmark/bug1_meaningless_mux_in3"
 
 
 @pytest.fixture(autouse=True)

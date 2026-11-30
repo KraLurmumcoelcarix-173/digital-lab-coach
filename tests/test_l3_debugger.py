@@ -14,7 +14,7 @@ from dlc.l3.debugger import (
 )
 from dlc.testing.runner import find_digital_jar
 
-_BENCH = "data/sample_circuits/30_bug_benchmark"
+_BENCH = "data/sample_circuits/Bug_benchmark"
 _BUG3 = f"{_BENCH}/bug3_wrong_cin/Wrong_cin.dig"
 _BUG4 = f"{_BENCH}/bug4_missing_pipeline/Missing_pipeline.dig"
 _CLEAN = "data/sample_circuits/tier3_realistic/pipelined_adder_correct.dig"
@@ -689,7 +689,7 @@ _ROM_DECOY = (
 )
 
 
-_BUG11 = ("data/sample_circuits/30_bug_benchmark/bug11_two_independent_gates/"
+_BUG11 = ("data/sample_circuits/Bug_benchmark/bug11_two_independent_gates/"
           "two_wrong_gates.dig")
 
 

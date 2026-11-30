@@ -221,7 +221,7 @@ def tutorial_seen() -> dict:
         return {"ok": False, "error": str(exc)}
 
 
-_TUTOR_BENCH = _APP_ROOT / "data" / "sample_circuits" / "30_bug_benchmark"
+_TUTOR_BENCH = _APP_ROOT / "data" / "sample_circuits" / "Bug_benchmark"
 _TUTOR_DEMOS = {
     1: ("tutor_demo.dig",
         _TUTOR_BENCH / "bug3_wrong_cin" / "Wrong_cin.dig"),

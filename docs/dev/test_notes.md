@@ -356,7 +356,7 @@ from dlc.parser.dig_parser import parse_dig_file
 from dlc.testing.spec import extract_test_specs
 from dlc.testing.runner import per_file_run_fast, find_digital_jar
 
-TARGET_DIG = 'data/sample_circuits/30_bug_benchmark/bug4_missing_pipeline/Missing_pipeline.dig'
+TARGET_DIG = 'data/sample_circuits/Bug_benchmark/bug4_missing_pipeline/Missing_pipeline.dig'
 
 circuit = parse_dig_file(TARGET_DIG)
 specs = [s for s in extract_test_specs(circuit) if s.rows]
@@ -460,6 +460,8 @@ Mode C (per-spec fallback to Mode B happens automatically).
 | `test_injecting_the_official_test_keeps_a_pointed_to_rotation` | DLC rewrites a file without resolving pointers first; the copy names the wrong element and Digital cannot run it. | `tests/test_xstream_references.py` |
 | `test_dlc_uses_the_defaults_digital_reports` | A default DLC assumes for a left-out setting no longer matches Digital (splitter, bit extender, address widths). | `tests/test_digital_defaults.py` |
 | `test_two_wire_ends_meeting_on_another_wire_do_not_join_it` | Wires that only touch are joined again: false "multiple drivers". | `tests/test_netlist_wire_touch.py` |
+| `test_dlc_reports_an_error_exactly_where_digital_refuses` | A pin is attached again to a wire end, tunnel or pin that is only near it; a wire that stops one step short of a pin goes unreported. | `tests/test_netlist_exact_pins.py` |
+| `test_digital_gives_the_recorded_answer` | Digital's answer for one of the 16 pin cases is no longer the recorded one, for example with a new Digital version. Needs Digital. | `tests/test_netlist_exact_pins.py` |
 | `test_custom_shape_puts_each_pin_where_the_child_says` | A subcircuit with a hand-drawn shape gets the plain box's pins again. | `tests/test_netlist_subcircuit_pins.py` |
 | `test_repeat_shorthand_means_n_ports_of_b_bits` | Splitter definitions such as `1*8` are rejected again; the file cannot be analysed. | `tests/test_facts_splitter.py` |
 | `test_two_rom_outputs_on_one_wire_are_reported_as_not_supported` | A ROM bus is called a short circuit again. | `tests/test_three_state_bus.py` |
@@ -490,7 +492,7 @@ Mode C (per-spec fallback to Mode B happens automatically).
 | `test_per_row_run_cumulative_detects_multiple_failures` | Multi-failure case (bug1's two FAIL rows) no longer attributed correctly. | `tests/test_testing_runner.py` |
 | `test_verbose_parse_*` (failed table / passed / two testcases / spaced name / tc error / log noise) | `CLI test -verbose` value-table parsing broke; the fast per-row path loses its source. | `tests/test_testing_fast_runner.py` |
 | `test_map_section_*` | Table-line → spec-row 1:1 mapping (or its refuse-and-fallback guard)regressed. | `tests/test_testing_fast_runner.py` |
-| `test_fast_equals_cumulative_on_30_bug_circuit` | Fast results no longer match the cumulative reference (issue #11 acceptance; needs `DIGITAL_JAR`). | `tests/test_testing_fast_runner.py` |
+| `test_fast_equals_cumulative_on_bug_benchmark_circuit` | Fast results no longer match the cumulative reference (issue #11 acceptance; needs `DIGITAL_JAR`). | `tests/test_testing_fast_runner.py` |
 | `test_prompt_for_jar_path_saves_when_user_picks_file` | First-run tkinter dialog → config-save flow broken; students would re-prompt every run. | `tests/test_testing_config.py` |
 | `test_set_digital_jar_path_writes_config` | The "set once via Python" path doesn't persist. | `tests/test_testing_config.py` |
 

@@ -8,7 +8,7 @@ from dlc.parser.dig_parser import parse_dig_file
 from dlc.parser.netlist import build_netlist
 from dlc.web import server
 
-SAMPLE = Path("data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/"
+SAMPLE = Path("data/sample_circuits/Bug_benchmark/bug3_wrong_cin/"
               "Wrong_cin.dig")
 
 

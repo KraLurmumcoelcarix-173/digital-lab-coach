@@ -200,7 +200,7 @@ def test_no_width_child_defaults_to_digital_3_grid(tmp_path):
         _ve("In", 0, 0, _entry("Label", "A"))
         + _ve("Out", 200, 0, _entry("Label", "Y"))
         + _ve("Not", 80, 0),
-        _w(0, 0, 80, 0) + _w(140, 0, 200, 0),
+        _w(0, 0, 80, 0) + _w(120, 0, 200, 0),
     )
     (tmp_path / "inv.dig").write_text(child, encoding="utf-8")
     parent = _xml_circuit(

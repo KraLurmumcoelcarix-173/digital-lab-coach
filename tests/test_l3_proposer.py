@@ -183,7 +183,7 @@ def test_reference_gate_drops_rows_the_reference_refutes(tmp_path, monkeypatch):
 
 
 def test_propose_rows_refuses_when_scan_has_flags():
-    bug = ("data/sample_circuits/30_bug_benchmark/"
+    bug = ("data/sample_circuits/Bug_benchmark/"
            "bug1_meaningless_mux_in3/tier3_calculator.dig")
     out = proposer.propose_rows(bug, call=_fake("{}"))
     assert out["ok"] is False
@@ -191,7 +191,7 @@ def test_propose_rows_refuses_when_scan_has_flags():
 
 
 def test_propose_rows_refuses_on_select_gate_with_zero_model_calls():
-    bug = ("data/sample_circuits/30_bug_benchmark/"
+    bug = ("data/sample_circuits/Bug_benchmark/"
            "bug6_hidden_mux_case3/uncovered_op_calculator.dig")
 
     def dead(prompt, **_kw):
@@ -584,7 +584,7 @@ def test_replay_gate_disputes_state_ignorant_rows_without_reference():
 
 
 def test_replay_gate_disputes_case3_rows_on_the_buggy_led():
-    led = ("data/sample_circuits/30_bug_benchmark/bug8_gapped_led_minterm/"
+    led = ("data/sample_circuits/Bug_benchmark/bug8_gapped_led_minterm/"
            "gapped_LED1.dig")
     from dlc.parser.dig_parser import parse_dig_file
     from dlc.testing.spec import extract_test_specs

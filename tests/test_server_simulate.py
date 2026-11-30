@@ -36,7 +36,7 @@ def test_simulate_combinational_calculator_with_subcircuit():
 
 
 def test_simulate_failed_row_reports_expected_vs_found():
-    sid = _upload([f"{_BASE}/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"])
+    sid = _upload([f"{_BASE}/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"])
     r = client.post("/api/simulate", json={
         "session_id": sid, "filename": "Wrong_cin.dig",
         "spec_index": 0, "row_index": 2,

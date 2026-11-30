@@ -154,7 +154,7 @@ def test_category_word_examples_prefer_program_proven_sources():
     assert 4 not in (f2["rs1"], f2["rs2"])
     assert "reads" not in ex2[0]
 
-_BUG8 = ("data/sample_circuits/30_bug_benchmark/bug8_gapped_led_minterm/"
+_BUG8 = ("data/sample_circuits/Bug_benchmark/bug8_gapped_led_minterm/"
          "gapped_LED1.dig")
 
 
@@ -179,7 +179,7 @@ def test_find_manifest_no_elements_keeps_old_behavior():
 
 
 def test_tree_element_names_walks_resolved_children():
-    calc = parse_dig_file("data/sample_circuits/30_bug_benchmark/"
+    calc = parse_dig_file("data/sample_circuits/Bug_benchmark/"
                           "bug6_hidden_mux_case3/uncovered_op_calculator.dig")
     kinds = mf.tree_element_names(calc)
     assert "Multiplexer" in kinds

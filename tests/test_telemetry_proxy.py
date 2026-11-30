@@ -444,7 +444,7 @@ def test_debugger_tags_modeA_feature(tele_env):
             "usage": {"input_tokens": 1, "output_tokens": 1},
             "model": "fake"}
     from dlc.l3.debugger import debug_circuit
-    res = debug_circuit("data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/"
+    res = debug_circuit("data/sample_circuits/Bug_benchmark/bug3_wrong_cin/"
                         "Wrong_cin.dig", call=call, use_manifest=False,
                         failing_indices=[0, 1])
     assert seen.get("feature") == "modeA"

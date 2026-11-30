@@ -179,11 +179,11 @@ _JAR = os.environ.get("DIGITAL_JAR") or find_digital_jar()
 
 @pytest.mark.slow
 @pytest.mark.skipif(_JAR is None, reason="Digital.jar not available")
-def test_fast_equals_cumulative_on_30_bug_circuit():
+def test_fast_equals_cumulative_on_bug_benchmark_circuit():
     """Issue #11 acceptance: fast results == cumulative results."""
     from dlc.testing.spec import extract_test_specs
     path = str(
-        SAMPLES / "30_bug_benchmark" / "bug1_meaningless_mux_in3"
+        SAMPLES / "Bug_benchmark" / "bug1_meaningless_mux_in3"
         / "tier3_calculator.dig"
     )
     circuit = parse_dig_file(path)

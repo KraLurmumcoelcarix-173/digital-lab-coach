@@ -5,25 +5,19 @@ A NET is a maximal set of points that are connected via:
   - wires whose endpoints share coordinates (transitively), and
   - tunnels that share a NetName.
 
-A pin belongs to a net if its actual coordinate coincides with one of the
-net's coordinates.
-
-Endpoint-primary design:
-  Predicted pin geometry from pin_geometry.py is used only to assign each endpoint to a
-  named pin on the right component (name + direction). The algorithm:
+A pin belongs to the net at exactly its own position, as in Digital: a
+wire end, a tunnel or another pin at that position is connected to it,
+and nothing else is. Pin positions come from pin_geometry.py, which holds
+what Digital v0.31 itself reports.
 
     1. Union every wire's two endpoints.
     2. Union tunnel coordinates that share a NetName.
     3. Materialize nets from union-find groups.
-    4. For each wire endpoint, find its single closest predicted pin within
-       PIN_SNAP_TOLERANCE (Manhattan Distance). This prevents one component from 
-       "stealing" an endpoint that actually belongs to a neighbor.
-    5. For each predicted pin, the endpoint nearest to that pin becomes the 
-       pin's actual coord; pins with no claimed endpoint are recorded as dangling 
-       at predicted coord.
-    6. Components with no predicted geometry (subcircuit references, unknown
-       elements) get implicit pins from any still-unclaimed wire endpoints
-       within IMPLICIT_PIN_RADIUS, one pin per (component, net) pair.
+    4. Put every pin on the net at its position; a pin with nothing there
+       gets a net of its own and shows up as unconnected.
+    5. Components with no known geometry (unresolved subcircuit files,
+       unknown elements) get implicit pins from unclaimed wire ends within
+       IMPLICIT_PIN_RADIUS, one pin per (component, net) pair.
 """
 
 from dataclasses import dataclass, field
@@ -32,7 +26,6 @@ from dlc.parser.models import Circuit, Component, Wire
 from dlc.parser.pin_geometry import _rotate, absolute_pin_positions
 
 
-PIN_SNAP_TOLERANCE = 30 # Large enough to cover wide subcircuit instances
 IMPLICIT_PIN_RADIUS = 500
 _SUBCIRCUIT_DEFAULT_WIDTH_GRID = 3  # Digital's default custom-shape width:
 # a child with no Width attribute renders 3 grid units (60 px) wide
@@ -295,78 +288,6 @@ def _all_predicted_pins(circuit: Circuit) -> list:
     return out
 
 
-def _assign_endpoints_to_pins(
-    predicted: list,
-    endpoints: set,
-    tolerance: int,
-    endpoint_degree: dict | None = None,
-    sideways: set | None = None,
-) -> dict:
-
-    """
-    Build every (pin, endpoint, distance) triple where distance <=
-    tolerance. Sort by (distance, component_index, pin_name, endpoint).
-    Walk the sorted list and claim each (pin, endpoint) pair only if
-    NEITHER side has been claimed yet. Returns pin_to_coord.
-
-     Direction-aware tolerance:
-
-    - INPUT (and bidir) pins: no gap across the pin row, at most one grid
-      step along it. Inputs are stacked along the component's own y axis,
-      so for an unrotated component that means an exact x and |dy| <= 20.
-      A component turned by 90 or 270 degrees (`sideways`, by component
-      index) has its inputs side by side, and the roles of x and y swap.
-      Judging such a gate in screen axes left its second input "undriven"
-      when the offset table was one row off.
-
-    - OUTPUT pins: keep the loose Manhattan tolerance, but a
-      nonzero-distance claim may only take a degree-1 endpoint (a wire
-      END). Degree-2+ coords are L-bends/junctions — routing of some
-      OTHER net passing nearby. Letting an unwired output grab one of
-      those merges it into a neighbor's net and fabricates phantom
-      multi-driver errors (seen on real comparator ladders where an
-      unused `gr`/`le` sat 20 px from an `eq` wire corner).
-    """
-    turned = sideways or set()
-    triples = []
-    for ep in endpoints:
-        for c_idx, (px, py), spec in predicted:
-            dx = abs(px - ep[0])
-            dy = abs(py - ep[1])
-            d = dx + dy
-            if spec.direction in ("in", "bidir", "weak"):
-                across, along = (dy, dx) if c_idx in turned else (dx, dy)
-                if across > 0 or along > 20:
-                    continue
-            else:
-                if d > tolerance:
-                    continue
-                if d > 0 and endpoint_degree is not None \
-                        and endpoint_degree.get(ep, 0) != 1:
-                    continue
-            triples.append((d, c_idx, spec.name, ep))
-    triples.sort()
-
-    exact_eps: set = set()
-    nonexact_eps: set = set()
-
-    pin_endpoint: dict = {}
-    for dist, c_idx, spec_name, ep in triples:
-        pin_key = (c_idx, spec_name)
-        if pin_key in pin_endpoint:
-            continue
-        if ep in nonexact_eps:
-            continue
-        if dist > 0 and ep in exact_eps:
-            continue
-        pin_endpoint[pin_key] = ep
-        if dist == 0:
-            exact_eps.add(ep)
-        else:
-            nonexact_eps.add(ep)
-    return pin_endpoint
-
-
 def _make_pin(
     component_index: int,
     component: Component,
@@ -398,97 +319,20 @@ def _attach_pin(
     netlist.by_coord[coord] = new_id
 
 
-def _assign_out_pins_to_tunnels(
-    unsnapped_outs: list,
-    tunnel_coords: set,
-    excluded_targets: set,
-    tolerance: int,
-) -> dict:
+def _attach_pins_at_their_positions(circuit: Circuit, netlist: NetList) -> set:
     """
-    Greedy stable matching between unsnapped OUT pins and tunnel coords.
+    Put every pin on the net at exactly its own position, as Digital does.
+    A wire end, a tunnel or another pin at that position is connected to
+    it. Anything else is not, however close: a wire that stops one grid
+    step short of a pin leaves the pin open. A pin with nothing at its
+    position gets a net of its own. Returns the positions that hold a pin.
     """
-    triples = []
-    for c_idx, spec_name, px, py in unsnapped_outs:
-        for tc in tunnel_coords:
-            if tc in excluded_targets:
-                continue
-            d = abs(tc[0] - px) + abs(tc[1] - py)
-            if d > tolerance:
-                continue
-            triples.append((d, c_idx, spec_name, tc))
-    triples.sort()
-
-    pin_to_tunnel: dict = {}
-    claimed_tunnels: set = set()
-    for _d, c_idx, spec_name, tc in triples:
-        pin_key = (c_idx, spec_name)
-        if pin_key in pin_to_tunnel:
-            continue
-        if tc in claimed_tunnels:
-            continue
-        pin_to_tunnel[pin_key] = tc
-        claimed_tunnels.add(tc)
-    return pin_to_tunnel
-
-
-def _attach_pins_endpoint_first(
-    circuit: Circuit,
-    netlist: NetList,
-    endpoints: set,
-    tunnel_coords: set,
-) -> set:
-
-    predicted = _all_predicted_pins(circuit)
-    pin_to_coord = _assign_endpoints_to_pins(
-        predicted, endpoints, PIN_SNAP_TOLERANCE,
-        endpoint_degree=_wire_endpoint_degree(circuit),
-        sideways={i for i, comp in enumerate(circuit.components)
-                  if _component_rotation(comp) % 2 == 1},
-    )
-    snapped_endpoints: set = set(pin_to_coord.values())
-    exact_match_targets: set = set()
-    fallback_outs: list = []
-    for c_idx, (px, py), spec in predicted:
-        if pin_to_coord.get((c_idx, spec.name)) is not None:
-            continue
-        if spec.direction != "out":
-            continue
-        if (px, py) in netlist.by_coord:
-            exact_match_targets.add((px, py))
-        else:
-            fallback_outs.append((c_idx, spec.name, px, py))
-
-    on_a_pin = {
-        (px, py) for c_idx, (px, py), _spec in predicted
-        if circuit.components[c_idx].element_name != "Tunnel"
-    }
-    excluded_targets = snapped_endpoints | exact_match_targets | on_a_pin
-    pin_to_tunnel = _assign_out_pins_to_tunnels(
-        fallback_outs, tunnel_coords, excluded_targets, PIN_SNAP_TOLERANCE
-    )
-
-    claimed_endpoints: set = set()
-    for c_idx, (px, py), spec in predicted:
+    taken: set = set()
+    for c_idx, coord, spec in _all_predicted_pins(circuit):
         comp = circuit.components[c_idx]
-        snapped = pin_to_coord.get((c_idx, spec.name))
-        if snapped is not None:
-            pin = _make_pin(c_idx, comp, spec, snapped)
-            _attach_pin(netlist, pin, snapped)
-            claimed_endpoints.add(snapped)
-            continue
-
-        if spec.direction == "out":
-            target = (px, py) if (px, py) in netlist.by_coord else None
-            if target is None:
-                target = pin_to_tunnel.get((c_idx, spec.name))
-            if target is None:
-                target = (px, py)
-            pin = _make_pin(c_idx, comp, spec, target)
-            _attach_pin(netlist, pin, target)
-        else:
-            pin = _make_pin(c_idx, comp, spec, (px, py))
-            _attach_pin(netlist, pin, (px, py))
-    return claimed_endpoints
+        _attach_pin(netlist, _make_pin(c_idx, comp, spec, coord), coord)
+        taken.add(coord)
+    return taken
 
 
 def _wire_endpoint_degree(circuit: Circuit) -> dict:
@@ -697,7 +541,6 @@ def build_netlist(circuit: Circuit) -> NetList:
         uf.union(a, b)
 
     # Step 2: unify tunnel coords that share a NetName.
-    tunnel_coords: set[tuple[int, int]] = set()
     tunnels_by_name: dict[str, list[tuple[int, int]]] = {}
     for comp in circuit.components:
         if comp.element_name != "Tunnel":
@@ -705,7 +548,6 @@ def build_netlist(circuit: Circuit) -> NetList:
         net_name = comp.attributes.get("NetName")
         coord = comp.position.as_tuple()
         uf._ensure(coord)
-        tunnel_coords.add(coord)
         if net_name is not None:
             tunnels_by_name.setdefault(net_name, []).append(coord)
 
@@ -730,11 +572,9 @@ def build_netlist(circuit: Circuit) -> NetList:
         for m in members:
             netlist.by_coord[m] = net_id
 
-    # Steps 4: endpoint-primary pin attachment (Voronoi).
+    # Step 4: every pin joins the net at exactly its own position.
     endpoints = _collect_wire_endpoints(circuit)
-    claimed = _attach_pins_endpoint_first(
-        circuit, netlist, endpoints, tunnel_coords
-    )
+    claimed = _attach_pins_at_their_positions(circuit, netlist)
 
     # Step 5: implicit pins for no-geometry components, deduped per net.
     _attach_implicit_pins(circuit, netlist, endpoints, claimed)

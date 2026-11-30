@@ -214,7 +214,7 @@ def test_latched_seven_seg_display_matches_reference_outputs():
 
 def test_buggy_circuit_is_faithfully_reproduced_for_red_mismatch():
     mism = _seq_matches_expected(
-        "data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
+        "data/sample_circuits/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
     )
     assert mism, "evaluator should reproduce the bug (found != expected)"
 

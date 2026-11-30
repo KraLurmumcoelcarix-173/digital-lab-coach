@@ -9,7 +9,7 @@ from dlc.web.server import app
 
 client = TestClient(app)
 
-_CALC_DIR = "data/sample_circuits/30_bug_benchmark/bug1_meaningless_mux_in3"
+_CALC_DIR = "data/sample_circuits/Bug_benchmark/bug1_meaningless_mux_in3"
 
 
 def _upload(*paths):
@@ -68,7 +68,7 @@ def test_coverage_endpoint_clean_circuit_reports_no_flags():
 
 def test_coverage_endpoint_select_gate_is_free(monkeypatch, tmp_path):
     monkeypatch.setenv("DLC_LIMITS_PATH", str(tmp_path / "limits.json"))
-    d = "data/sample_circuits/30_bug_benchmark/bug6_hidden_mux_case3"
+    d = "data/sample_circuits/Bug_benchmark/bug6_hidden_mux_case3"
     sid = _upload(f"{d}/uncovered_op_calculator.dig", f"{d}/bool_unit.dig")
     try:
         r = client.post("/api/l3/coverage", json={

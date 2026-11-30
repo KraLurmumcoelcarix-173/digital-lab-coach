@@ -13,8 +13,8 @@ from dlc.l3.coverage import (
 )
 
 SAMPLES = Path(__file__).parent.parent / "data" / "sample_circuits"
-_CALC = SAMPLES / "30_bug_benchmark" / "bug1_meaningless_mux_in3" / "tier3_calculator.dig"
-_WRONG_CIN = SAMPLES / "30_bug_benchmark" / "bug3_wrong_cin" / "Wrong_cin.dig"
+_CALC = SAMPLES / "Bug_benchmark" / "bug1_meaningless_mux_in3" / "tier3_calculator.dig"
+_WRONG_CIN = SAMPLES / "Bug_benchmark" / "bug3_wrong_cin" / "Wrong_cin.dig"
 
 def _elem(name, x, y, label=None, wide=False, extra_entries=""):
     entries = extra_entries
@@ -254,7 +254,7 @@ def test_sevenseg_manifest_grades_display_digits(monkeypatch):
     assert any("category gap" in n for n in c.notes)
 
 def test_select_gate_fires_on_uncovered_input_driven_op():
-    r = scan_tree_coverage(str(SAMPLES / "30_bug_benchmark" /
+    r = scan_tree_coverage(str(SAMPLES / "Bug_benchmark" /
                                "bug6_hidden_mux_case3" /
                                "uncovered_op_calculator.dig"))
     assert r.total_flags == 0, "bug6 is clean-but-gapped by construction"
@@ -291,7 +291,7 @@ def test_select_gate_guards_internal_unresolved_and_manifest():
 
 
 def test_bug8_gapped_led_scans_clean_with_gaps_and_no_gate():
-    r = scan_tree_coverage(str(SAMPLES / "30_bug_benchmark" /
+    r = scan_tree_coverage(str(SAMPLES / "Bug_benchmark" /
                                "bug8_gapped_led_minterm" /
                                "gapped_LED1.dig"))
     assert r.total_flags == 0
@@ -302,7 +302,7 @@ def test_bug8_gapped_led_scans_clean_with_gaps_and_no_gate():
 
 
 def test_bug8_is_graded_by_the_display_manifest_whatever_its_name():
-    r = scan_tree_coverage(str(SAMPLES / "30_bug_benchmark" /
+    r = scan_tree_coverage(str(SAMPLES / "Bug_benchmark" /
                                "bug8_gapped_led_minterm" / "gapped_LED1.dig"))
     c = r.circuits[0]
     assert c.categories_total == 17

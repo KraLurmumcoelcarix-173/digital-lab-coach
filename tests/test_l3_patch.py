@@ -10,8 +10,8 @@ from dlc.parser.netlist import build_netlist
 from dlc.testing.runner import find_digital_jar
 from dlc.l3.patch import apply_patch, rerun_with_patch
 
-_BUG3 = "data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
-_BUG1 = "data/sample_circuits/30_bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
+_BUG3 = "data/sample_circuits/Bug_benchmark/bug3_wrong_cin/Wrong_cin.dig"
+_BUG1 = "data/sample_circuits/Bug_benchmark/bug1_meaningless_mux_in3/tier3_calculator.dig"
 _AND = "data/sample_circuits/tier1_minimal/single_and.dig"
 
 _needs_jar = pytest.mark.skipif(
@@ -320,7 +320,7 @@ def test_bug3_fix_carry_const_makes_all_rows_pass():
     assert out.all_passed is True, out.specs
     assert out.temp_path is None
     leftovers = glob.glob(
-        "data/sample_circuits/30_bug_benchmark/bug3_wrong_cin/dlc_row_l3fix_*.dig"
+        "data/sample_circuits/Bug_benchmark/bug3_wrong_cin/dlc_row_l3fix_*.dig"
     )
     assert leftovers == []
 
