@@ -15,6 +15,7 @@ from lxml import etree
 from dlc.analyzer import check_all_l1_deep
 from dlc.parser.dig_parser import parse_dig_file
 from dlc.parser.netlist import build_netlist
+from dlc.parser.xref import resolve_references
 from dlc.testing.runner import find_digital_jar, per_row_run_auto
 from dlc.testing.spec import extract_test_specs
 
@@ -435,6 +436,7 @@ def apply_patch(dig_path: str, ops: list[dict]) -> tuple[str | None, PatchReport
     parser = etree.XMLParser(remove_blank_text=False)
     tree = etree.parse(str(src_path), parser)
     root = tree.getroot()
+    resolve_references(root)
     pins = _PinIndex(str(src_path))
 
     deletes = [op for op in ops if op["op"] == "delete_component"]

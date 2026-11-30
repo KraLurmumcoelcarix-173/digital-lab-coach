@@ -8,6 +8,8 @@ import os
 import threading
 import xml.etree.ElementTree as ET
 
+from dlc.parser.xref import resolve_references
+
 _TEMP_LOCK = threading.Lock()
 _TEMP_USERS: dict[str, int] = {}
 
@@ -73,17 +75,13 @@ def _replace_testcases(root: ET.Element, content: str) -> bool:
 
 
 def _data_words(raw, fmt: str = "hex") -> list[int]:
-    base = {"hex": 16, "bin": 2, "oct": 8, "dec": 10, "def": 10}.get(
-        str(fmt or "hex").lower(), 16)
-
+    # `fmt` (the ROM's intFormat) only changes how Digital shows the
+    # words; the file always holds them in hex.
     def one(tok: str) -> int:
         try:
-            return int(tok, base)
+            return int(tok, 16)
         except ValueError:
-            try:
-                return int(tok, 16)
-            except ValueError:
-                return 0
+            return 0
 
     words: list[int] = []
     for tok in str(raw or "").replace(",", " ").split():
@@ -260,6 +258,7 @@ def prepare_injected_run(path: str, filename: str) -> tuple[str | None, list[str
         status = file_test_status(circuit, filename)
         tree = ET.parse(path)
         root = tree.getroot()
+        resolve_references(root)
         changed = False
         notes: list[str] = []
 
@@ -300,6 +299,7 @@ def inject_official_tests_in_place(path: str, filename: str) -> list[str]:
         if not official:
             return []
         tree = ET.parse(path)
+        resolve_references(tree.getroot())
         if not _replace_testcases(tree.getroot(), official):
             return []
         tree.write(path, encoding="utf-8", xml_declaration=True)

@@ -79,3 +79,29 @@ def test_bitgroup_validates_invariants():
         BitGroup(5, 3, 3)  
     with pytest.raises(ValueError):
         BitGroup(0, 3, 5) 
+
+
+def test_repeat_shorthand_means_n_ports_of_b_bits():
+    assert parse_splitting("1*8") == [BitGroup(i, i, 1) for i in range(8)]
+    assert parse_splitting("4*2") == [BitGroup(0, 3, 4), BitGroup(4, 7, 4)]
+    assert bus_width_of("1*16") == 16
+
+
+def test_repeat_shorthand_mixes_with_plain_widths():
+    assert parse_splitting("7,1*9") == (
+        [BitGroup(0, 6, 7)] + [BitGroup(7 + i, 7 + i, 1) for i in range(9)])
+    assert parse_splitting("2*2, 4") == [
+        BitGroup(0, 1, 2), BitGroup(2, 3, 2), BitGroup(4, 7, 4)]
+
+
+def test_split_ports_gives_one_token_per_port():
+    from dlc.facts.splitter import split_ports
+    assert split_ports("1*4") == ["1", "1", "1", "1"]
+    assert split_ports("4, 0-3 ,2*2") == ["4", "0-3", "2", "2"]
+    assert split_ports("") == []
+
+
+def test_broken_repeat_shorthand_is_rejected():
+    for spec in ("x*2", "2*x", "1*", "*4"):
+        with pytest.raises(ValueError):
+            parse_splitting(spec)

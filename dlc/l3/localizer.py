@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import networkx as nx
 
 from dlc.parser.models import Circuit
+from dlc.parser import defaults
 from dlc.parser.netlist import NetList
 from dlc.sim.simulator import SimResult
 
@@ -193,9 +194,11 @@ def _wrong_bit_cone(circuit: Circuit, netlist: NetList, sel_net,
         return None
     try:
         in_groups = parse_splitting(
-            str(comp.attributes.get("Input Splitting", "")))
+            str(comp.attributes.get("Input Splitting",
+                                    defaults.INPUT_SPLITTING)))
         out_groups = parse_splitting(
-            str(comp.attributes.get("Output Splitting", "")))
+            str(comp.attributes.get("Output Splitting",
+                                    defaults.OUTPUT_SPLITTING)))
         grp = out_groups[int(drivers[0].pin_name[3:])]
     except (ValueError, IndexError):
         return None

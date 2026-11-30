@@ -12,6 +12,7 @@ the same file twice and to detect circular references.
 from pathlib import Path
 from lxml import etree
 from dlc.parser.models import Circuit, Component, SubcircuitReference, Wire, Position
+from dlc.parser.xref import resolve_references
 
 
 def _parse_attributes(element_attributes) -> dict:
@@ -68,6 +69,8 @@ def _parse_attributes(element_attributes) -> dict:
         elif value_tag == "inverterConfig":
             value = [s.text for s in value_element.findall("string")
                      if s.text is not None]
+        elif value_tag == "shape":
+            value = {"pins": _parse_custom_shape_pins(value_element)}
         else:
             # Unknown value type with no geometry (e.g. <shape>).
             if len(value_element) > 0:
@@ -78,6 +81,21 @@ def _parse_attributes(element_attributes) -> dict:
         attributes[key] = value
 
     return attributes
+
+
+def _parse_custom_shape_pins(shape_element) -> dict:
+    """Pin name -> [x, y] of a circuit's hand-drawn ("Custom") shape."""
+    pins: dict = {}
+    for entry in shape_element.findall("pins/entry"):
+        name = entry.findtext("string")
+        pos = entry.find("pin/pos")
+        if name is None or pos is None:
+            continue
+        try:
+            pins[name] = [int(pos.get("x")), int(pos.get("y"))]
+        except (TypeError, ValueError):
+            continue
+    return pins
 
 
 def _parse_position(element) -> Position:
@@ -223,6 +241,7 @@ def _parse_one_file(
     """Parse a single .dig file and recursively resolve any subcircuit references it contains."""
     tree = etree.parse(path)
     root = tree.getroot()
+    resolve_references(root)
 
     if root.tag != "circuit":
         raise ValueError(f"Expected root <circuit>, got <{root.tag}>")

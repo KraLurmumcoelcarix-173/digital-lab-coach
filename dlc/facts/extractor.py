@@ -28,6 +28,7 @@ import json
 import networkx as nx
 
 from dlc.parser.models import Circuit, Component
+from dlc.parser import defaults
 from dlc.parser.netlist import NetList, Net, Pin, build_netlist
 from dlc.parser.graph import build_signal_graph
 from dlc.facts.net_width import infer_net_widths, NetWidthInfo, WidthConflict
@@ -502,7 +503,8 @@ def _rom_facts(circuit: Circuit) -> list[dict]:
     Per-ROM contents: the words stored at consecutive addresses 0,1,2...
 
     Digital stores ROM Data as a comma/newline-separated string inside a
-    <data> tag; intFormat says how to read the digits (usually hex).
+    <data> tag, always in hex; intFormat only changes how Digital shows
+    the words.
     """
     roms = []
     for idx, comp in enumerate(circuit.components):
@@ -522,17 +524,13 @@ def _rom_facts(circuit: Circuit) -> list[dict]:
                 tokens.extend([val_s] * cnt)
             elif t:
                 tokens.append(t)
-        fmt = str(comp.attributes.get("intFormat", "hex") or "hex").lower()
-        if fmt == "hex":
-            words = ["0x" + t.lower().removeprefix("0x") for t in tokens]
-        else:
-            words = tokens
+        words = ["0x" + t.lower().removeprefix("0x") for t in tokens]
         roms.append({
             "component_index": idx,
             "label": comp.label,
-            "addr_bits": comp.attributes.get("AddrBits"),
-            "data_bits": comp.attributes.get("Bits"),
-            "int_format": fmt,
+            "addr_bits": comp.attributes.get("AddrBits", defaults.ROM_ADDR_BITS),
+            "data_bits": comp.attributes.get("Bits", 1),
+            "int_format": "hex",
             "word_count": len(tokens),
             "words_preview": words[:16],
         })

@@ -1,6 +1,6 @@
 # Testing Notes
 
-Last updated: 2026/7/6
+Last updated: 2026/11/29
 
 ---
 
@@ -456,6 +456,18 @@ Mode C (per-spec fallback to Mode B happens automatically).
 | Test | If it fails… | File |
 |---|---|---|
 | `test_subfolder_reference_resolves` | Recursive subcircuit search broke; references in `subs/` folders won't load. | `tests/test_parser.py` |
+| `test_a_gate_rotated_by_pointer_is_wired_like_in_digital` | A rotation stored as an XStream pointer is read as "not rotated" again: false "undriven input" errors on copied gates. | `tests/test_xstream_references.py` |
+| `test_injecting_the_official_test_keeps_a_pointed_to_rotation` | DLC rewrites a file without resolving pointers first; the copy names the wrong element and Digital cannot run it. | `tests/test_xstream_references.py` |
+| `test_dlc_uses_the_defaults_digital_reports` | A default DLC assumes for a left-out setting no longer matches Digital (splitter, bit extender, address widths). | `tests/test_digital_defaults.py` |
+| `test_two_wire_ends_meeting_on_another_wire_do_not_join_it` | Wires that only touch are joined again: false "multiple drivers". | `tests/test_netlist_wire_touch.py` |
+| `test_custom_shape_puts_each_pin_where_the_child_says` | A subcircuit with a hand-drawn shape gets the plain box's pins again. | `tests/test_netlist_subcircuit_pins.py` |
+| `test_repeat_shorthand_means_n_ports_of_b_bits` | Splitter definitions such as `1*8` are rejected again; the file cannot be analysed. | `tests/test_facts_splitter.py` |
+| `test_two_rom_outputs_on_one_wire_are_reported_as_not_supported` | A ROM bus is called a short circuit again. | `tests/test_three_state_bus.py` |
+| `test_rom_words_are_hex_whatever_the_display_format` | ROM words are read in the display format again; a ROM shown in decimal or binary replays wrong values. Needs Digital. | `tests/test_evaluator_against_digital.py` |
+| `test_barrel_shifter_matches_digital` | The evaluator's shift result differs from Digital in one of 12 mode, direction and signed variants. Needs Digital. | `tests/test_evaluator_against_digital.py` |
+| `test_mirrored_transistor_is_flipped_top_to_bottom` | A mirrored NFET or PFET gets the unmirrored pins: false "undriven input". | `tests/test_pin_geometry.py` |
+| `test_register_with_inverted_clock_is_wired_right_and_reported_once` | An inverted register input is misplaced again, or is silently simulated as not inverted. | `tests/test_unsupported_features.py` |
+| `test_a_splitter_definition_dlc_cannot_read_does_not_stop_the_analysis` | A typo in a splitter definition makes Layer 1 raise instead of finishing. | `tests/test_unsupported_features.py` |
 | `test_ambiguous_subcircuit_flagged_but_resolved` | Two files with the same name no longer flagged;parent parse may silently pick the wrong one. | `tests/test_parser.py` |
 | `test_missing_subcircuit_recorded_not_crashed` | A missing subcircuit file now crashes the parser instead of attaching a `resolution_error`. | `tests/test_parser.py` |
 | `test_testcase_dataString_extracted_into_attribute` | F4 will break — we're back to capturing whitespace instead of the real test rows. | `tests/test_parser.py` |

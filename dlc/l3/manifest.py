@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from dlc.parser.dig_parser import parse_dig_file
+from dlc.parser import defaults
 from dlc.parser.graph import build_signal_graph
 from dlc.parser.netlist import build_netlist
 from dlc.sim import inputs_for_row, simulate
@@ -175,9 +176,10 @@ def program_rom_words(circuit) -> tuple[list[int], int] | None:
         except ValueError:
             continue
         try:
-            addr_bits = int(comp.attributes.get("AddrBits", 10))
+            addr_bits = int(comp.attributes.get(
+                "AddrBits", defaults.ROM_ADDR_BITS))
         except (TypeError, ValueError):
-            addr_bits = 10
+            addr_bits = defaults.ROM_ADDR_BITS
         roms.append((words, addr_bits))
     return roms[0] if len(roms) == 1 else None
 

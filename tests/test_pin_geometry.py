@@ -158,3 +158,38 @@ def test_rotation_applies_to_component():
     assert by_name["in1"] == (140, 100)
     assert by_name["sel"] == (140, 80)
     assert by_name["out"] == (120, 60)
+
+
+def test_splitter_repeat_shorthand_makes_one_pin_per_port():
+    comp = _mk("Splitter", 0, 0,
+               **{"Input Splitting": "8", "Output Splitting": "1*8"})
+    pins = [(spec.name, pos.x, pos.y) for pos, spec in absolute_pin_positions(comp)]
+    assert pins == [("in0", 0, 0)] + [(f"out{i}", 20, 20 * i) for i in range(8)]
+
+
+def test_splitter_with_a_broken_definition_still_gets_pins():
+    comp = _mk("Splitter", 0, 0,
+               **{"Input Splitting": "8", "Output Splitting": "4,x*2"})
+    names = [spec.name for _pos, spec in absolute_pin_positions(comp)]
+    assert names == ["in0", "out0", "out1"]
+
+
+def test_mirrored_transistor_is_flipped_top_to_bottom():
+    def at(name, **attrs):
+        return {spec.name: (pos.x, pos.y)
+                for pos, spec in absolute_pin_positions(_mk(name, 300, 300, **attrs))}
+    assert at("NFET") == {"g": (300, 340), "d": (320, 300), "s": (320, 340)}
+    assert at("NFET", mirror=True) == {"g": (300, 260), "d": (320, 300), "s": (320, 260)}
+    assert at("PFET") == {"g": (300, 300), "s": (320, 300), "d": (320, 340)}
+    assert at("PFET", mirror=True) == {"g": (300, 300), "s": (320, 300), "d": (320, 260)}
+
+
+def test_register_input_with_an_inversion_circle_sits_one_step_left():
+    def at(**attrs):
+        return {spec.name: (pos.x, pos.y)
+                for pos, spec in absolute_pin_positions(_mk("Register", 0, 0, **attrs))}
+    assert at() == {"D": (0, 0), "C": (0, 20), "en": (0, 40), "Q": (60, 20)}
+    assert at(inverterConfig=["C"]) == {
+        "D": (0, 0), "C": (-20, 20), "en": (0, 40), "Q": (60, 20)}
+    assert at(inverterConfig=["D", "en"]) == {
+        "D": (-20, 0), "C": (0, 20), "en": (-20, 40), "Q": (60, 20)}

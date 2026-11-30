@@ -189,3 +189,93 @@ def test_two_in_one_out_instance_binds_at_real_positions(tmp_path):
     issues = check_all_l1(circ)
     assert not [b for b in issues.issues if b.kind == "dangling_input"], \
         [b.title for b in issues.issues]
+
+
+# A child whose circuit settings choose the "Custom" shape names the
+# position of every pin itself.
+
+_CUSTOM_PINS = {"A_i": (20, 0), "B_i": (60, 0), "C_in": (0, 40),
+                "S": (40, 80), "C_out": (80, 40)}
+
+
+def _custom_child_xml(pins=_CUSTOM_PINS, shape_type="CUSTOM", with_shape=True):
+    entries = "".join(
+        f'<entry><string>{name}</string><pin><pos x="{x}" y="{y}"/>'
+        '<showLabel>false</showLabel></pin></entry>'
+        for name, (x, y) in pins.items())
+    shape = ('<entry><string>customShape</string><shape><pins>'
+             f'{entries}</pins></shape></entry>') if with_shape else ''
+    attrs = ('<attributes><entry><string>shapeType</string>'
+             f'<shapeType>{shape_type}</shapeType></entry>{shape}</attributes>')
+    elements = [_in("A_i", 0, 0), _in("B_i", 0, 60), _in("C_in", 0, 120),
+                _out("S", 400, 0), _out("C_out", 400, 60)]
+    return ('<?xml version="1.0" encoding="utf-8"?>'
+            f'<circuit><version>2</version>{attrs}'
+            f'<visualElements>{"".join(elements)}</visualElements>'
+            '<wires/></circuit>')
+
+
+def _placed(specs):
+    return {s.name: (s.offset_x, s.offset_y, s.direction) for s in specs}
+
+
+def test_custom_shape_puts_each_pin_where_the_child_says(tmp_path):
+    path = tmp_path / "adder.dig"
+    path.write_text(_custom_child_xml())
+    got = _placed(_subcircuit_pin_specs(parse_dig_file(str(path))))
+    assert got == {
+        "A_i": (20, 0, "in"), "B_i": (60, 0, "in"), "C_in": (0, 40, "in"),
+        "S": (40, 80, "out"), "C_out": (80, 40, "out"),
+    }
+
+
+def test_custom_shape_type_without_a_drawn_shape_uses_the_plain_box(tmp_path):
+    custom, plain = tmp_path / "custom.dig", tmp_path / "plain.dig"
+    custom.write_text(_custom_child_xml(with_shape=False))
+    plain.write_text(_custom_child_xml(shape_type="DEFAULT", with_shape=False))
+    assert (_placed(_subcircuit_pin_specs(parse_dig_file(str(custom))))
+            == _placed(_subcircuit_pin_specs(parse_dig_file(str(plain)))))
+
+
+def test_the_plain_box_ignores_a_drawn_shape_the_child_does_not_use(tmp_path):
+    drawn, plain = tmp_path / "drawn.dig", tmp_path / "plain.dig"
+    drawn.write_text(_custom_child_xml(shape_type="DEFAULT"))
+    plain.write_text(_custom_child_xml(shape_type="DEFAULT", with_shape=False))
+    assert (_placed(_subcircuit_pin_specs(parse_dig_file(str(drawn))))
+            == _placed(_subcircuit_pin_specs(parse_dig_file(str(plain)))))
+
+
+def test_custom_shape_instance_is_wired_at_the_named_positions(tmp_path):
+    (tmp_path / "adder.dig").write_text(_custom_child_xml())
+    parent_elems = [
+        _in("a", 320, 260), _in("b", 360, 260), _in("c", 260, 340),
+        '<visualElement><elementName>adder.dig</elementName>'
+        '<elementAttributes/><pos x="300" y="300"/></visualElement>',
+        _out("s", 340, 420), _out("co", 420, 340),
+    ]
+    wires = [
+        _wire(320, 260, 320, 300), _wire(360, 260, 360, 300),
+        _wire(260, 340, 300, 340), _wire(340, 380, 340, 420),
+        _wire(380, 340, 420, 340),
+    ]
+    parent = tmp_path / "parent.dig"
+    parent.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<circuit><version>2</version><attributes/>'
+        f'<visualElements>{"".join(parent_elems)}</visualElements>'
+        f'<wires>{"".join(wires)}</wires></circuit>'
+    )
+    circ = parse_dig_file(str(parent))
+    issues = check_all_l1(circ)
+    assert [b.title for b in issues.issues] == []
+    netlist = build_netlist(circ)
+    inst_idx = next(
+        i for i, c in enumerate(circ.components)
+        if c.element_name == "adder.dig")
+    where = {
+        p.pin_name: (p.x, p.y)
+        for net in netlist.nets for p in net.pins
+        if p.component_index == inst_idx
+    }
+    assert where == {"A_i": (320, 300), "B_i": (360, 300), "C_in": (300, 340),
+                     "S": (340, 380), "C_out": (380, 340)}

@@ -19,6 +19,7 @@ rotations and across its geometry attributes.
 from dataclasses import dataclass
 
 from dlc.parser.models import Component, Position
+from dlc.parser import defaults
 
 
 @dataclass(frozen=True)
@@ -122,14 +123,29 @@ STATIC_PIN_TABLE: dict[str, list[PinSpec]] = {
     "ROM":    _ROM_PINS,
     "RegisterFile": _REGISTER_FILE_PINS,
     "Seven-Seg": _SEVEN_SEG_PINS,
-    "PFET":     _PFET_PINS,
-    "NFET":     _NFET_PINS,
     "PullUp":   _PULL_PINS,
     "PullDown": _PULL_PINS,
 }
 
 _NARY_GATE_ELEMENTS = frozenset({"And", "Or", "XOr", "NAnd", "NOr", "XNOr"})
 _INVERTED_OUTPUT_GATES = frozenset({"NAnd", "NOr", "XNOr"})
+
+def _fet_pins(comp: Component) -> list[PinSpec]:
+    """A transistor with `mirror` set is flipped top to bottom."""
+    base = _PFET_PINS if comp.element_name == "PFET" else _NFET_PINS
+    if comp.attributes.get("mirror") in (True, "true", "True"):
+        return [PinSpec(p.name, p.offset_x, -p.offset_y, p.direction)
+                for p in base]
+    return base
+
+
+def inverted_register_inputs(comp: Component) -> list[str]:
+    """Inputs of a Register that carry an inversion circle (D, C, en)."""
+    if comp.element_name != "Register":
+        return []
+    return [raw for raw in (comp.attributes.get("inverterConfig") or [])
+            if raw in ("D", "C", "en")]
+
 
 def inverted_input_names(comp: Component) -> list[str]:
     if comp.element_name not in _NARY_GATE_ELEMENTS:
@@ -192,6 +208,14 @@ def _multiplexer_pins(comp: Component) -> list[PinSpec]:
     return pins
 
 
+def _splitter_ports(spec: str) -> list[str]:
+    from dlc.facts.splitter import split_ports
+    try:
+        return split_ports(spec)
+    except ValueError:
+        return [s.strip() for s in spec.split(",") if s.strip()]
+
+
 def _splitter_pins(comp: Component) -> list[PinSpec]:
     """
     Splitter.
@@ -208,11 +232,11 @@ def _splitter_pins(comp: Component) -> list[PinSpec]:
     out0 loose-snapped onto the sign wire and produced width_mismatch
     errors on correct student files.
     """
-    in_split = str(comp.attributes.get("Input Splitting", "1"))
-    out_split = str(comp.attributes.get("Output Splitting", "1"))
+    in_split = str(comp.attributes.get("Input Splitting", defaults.INPUT_SPLITTING))
+    out_split = str(comp.attributes.get("Output Splitting", defaults.OUTPUT_SPLITTING))
     spread = int(comp.attributes.get("splitterSpreading", 1))
-    in_groups = [s.strip() for s in in_split.split(",") if s.strip()]
-    out_groups = [s.strip() for s in out_split.split(",") if s.strip()]
+    in_groups = _splitter_ports(in_split)
+    out_groups = _splitter_ports(out_split)
     spacing = 20 * spread
     if comp.attributes.get("mirror") in (True, "true", "True"):
         spacing = -spacing
@@ -234,10 +258,15 @@ def _register_pins(comp: Component) -> list[PinSpec]:
       en at offset (0, 40)  (left, below C) typically tied to Const(1).
       Q  at offset (60, 20) (right, between D and en heights)
     """
+    # an inverted input sits one grid step further left, as on a gate
+    inverted = set(inverted_register_inputs(comp))
     return [
-        PinSpec("D",  offset_x=0,  offset_y=0,  direction="in"),
-        PinSpec("C",  offset_x=0,  offset_y=20, direction="in"),
-        PinSpec("en", offset_x=0, offset_y=40, direction="in"),
+        PinSpec("D",  offset_x=-20 if "D" in inverted else 0,
+                offset_y=0,  direction="in"),
+        PinSpec("C",  offset_x=-20 if "C" in inverted else 0,
+                offset_y=20, direction="in"),
+        PinSpec("en", offset_x=-20 if "en" in inverted else 0,
+                offset_y=40, direction="in"),
         PinSpec("Q",  offset_x=60, offset_y=20, direction="out"),
     ]
 
@@ -336,6 +365,8 @@ DYNAMIC_PIN_TABLE: dict[str, callable] = {
     "Demultiplexer": _demultiplexer_pins,
     "Splitter":    _splitter_pins,
     "Register":    _register_pins,
+    "PFET":        _fet_pins,
+    "NFET":        _fet_pins,
     "Comparator":  _comparator_pins,
     "Decoder":         _decoder_pins,
     "PriorityEncoder": _priority_encoder_pins,

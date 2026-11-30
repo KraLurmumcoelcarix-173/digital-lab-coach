@@ -4,6 +4,7 @@ Cytoscape.js consumes for rendering.
 """
 
 from dlc.parser.models import Circuit
+from dlc.parser import defaults
 from dlc.parser.netlist import NetList, SWITCH_CHANNEL_ELEMENTS
 from dlc.facts.width import pin_width
 from dlc.facts.net_width import infer_net_widths
@@ -77,7 +78,7 @@ def _node_display_label(idx: int, comp) -> str:
     if comp.label:
         return f"{comp.label}\n[{idx}]"
     if comp.element_name == "Const":
-        value = comp.attributes.get("Value", 0)
+        value = comp.attributes.get("Value", defaults.CONST_VALUE)
         return f"Const({value})\n[{idx}]"
     if comp.element_name == "NFET":
         return f"NMOS\n[{idx}]"
@@ -344,7 +345,10 @@ def circuit_summary(circuit: Circuit, netlist: NetList) -> dict:
     n_undriven_with_pins = sum(
         1 for n in netlist.nets if n.pins and not n.possible_drivers()
     )
-    n_multi = sum(1 for n in netlist.nets if len(n.drivers()) > 1)
+    n_multi = sum(
+        1 for n in netlist.nets
+        if len(n.drivers()) > 1 and not all(
+            d.element_name == "ROM" and d.pin_name == "D" for d in n.drivers()))
 
     n_testcases = sum(
         1 for c in circuit.components if c.element_name == "Testcase"

@@ -1,6 +1,6 @@
 # Digital Notes
 
-Last updated: 2026/11/12
+Last updated: 2026/11/29
 
 ---
 
@@ -111,8 +111,8 @@ attribute moves the `sel` pin to the TOP edge at (20, 0); everything else is unc
 - Connectivity is INFERRED: wires sharing an endpoint coordinate form a net.
 - Each `<wire>` is one straight segment between two points (may be horizontal, vertical, or diagonal).
 - A visual corner is NOT one bent wire — it's two separate `<wire>` segments sharing an endpoint coordinate. An L-path = 2 wires, a path with 2 turns = 3 wires.
-- **Diagonal wires**: Digital allows non-Manhattan wires. They connect their endpoints normally via union-find, but our T-junction detection currently skips them (no observed cases needing it).
-- **Mid-wire branch points** (T-junctions): a wire endpoint may land on the *interior* of another wire, not just at its endpoint. Net-building must treat any shared coordinate — not just endpoints — as a potential connection. Implemented via `_midpoint_branches` scanning each horizontal/vertical wire for foreign endpoints landing strictly between p1 and p2.
+- **Diagonal wires**: Digital allows non-Manhattan wires. They connect at their endpoints like any other wire.
+- **Wires join only where their ends meet.** A wire that ends on the *middle* of another wire, or two wire ends that meet on the middle of a third wire, are NOT connected in Digital: its net list merges wires only when they share an endpoint (Digital splits a wire itself when you draw a real junction onto it, so a real junction always has shared endpoints). DLC used to join such touches (`_midpoint_branches`) and reported a short that Digital does not have (Digital's own `examples/combinatorial/FullSubNaive.dig`). The step is removed; `tests/test_netlist_wire_touch.py` checks the three cases against Digital itself.
 
 ### Real bug patterns the parser must surface
 
@@ -175,6 +175,129 @@ The ablation contrast (Layer 1 alone vs Layer 1+3 vs Layer 3 alone) is the proje
 ### Features we'd want DLC to add or enhance
 - Inline highlighting of dangling pins / multi-driver nets at edit time (before simulation). [done]
 - Component-level reachability annotation ("this output is unused", "this input is undriven"). [done]
+
+## Reading a file the way Digital does
+
+Found by running DLC over the 321 circuits that ship with Digital v0.31
+and comparing with Digital itself (below). Each item was a false error on
+a circuit Digital accepts.
+
+- **Pointers (XStream references).** Digital saves with XStream. A value
+  that two elements share is written once; the second place holds a
+  pointer: `<rotation reference="../../../../visualElement[3]/elementAttributes/entry/rotation"/>`.
+  A gate copied from a rotated gate is the usual case. DLC read the
+  pointer as "not rotated" and put the gate's pins in the wrong place.
+  `dlc/parser/xref.py::resolve_references` now replaces every pointer by a
+  copy of its target right after the file is read (`dig_parser`), and also
+  before DLC rewrites a file (`testing/inject.py`, `l3/patch.py`): removing
+  or adding an element moves the later ones, and a pointer that counts
+  elements would then name the wrong one. Before this, the injected copy
+  of such a file could not be run by Digital at all. Path grammar: `..`,
+  `name` (first child of that name), `name[k]` (k-th, 1-based), a leading
+  `/` for an absolute path. Colours (`awt-color`) are the most common
+  pointers and carry no wiring.
+- **Defaults.** Digital leaves a setting out of the file when it still has
+  its default, so DLC must assume Digital's default. Asked from Digital
+  (`ElementTypeDescription.getAttributeList()` / `Key.getDefault()`), kept
+  in `dlc/parser/defaults.py`:
+
+  | Setting | Digital v0.31 | DLC assumed before |
+  |---|---|---|
+  | Splitter `Input Splitting` | `4,4` | `1` |
+  | Splitter `Output Splitting` | `8` | `1` |
+  | BitExtender `inputBits` | 8 | 1 |
+  | BitExtender `outputBits` | 16 | same as input |
+  | ROM `AddrBits` | 2 | 1 (width check) |
+  | RegisterFile `AddrBits` | 2 | 3 |
+  | Const `Value` | 1 | 0 in the graph label only |
+
+  Unchanged and already right: `Bits` 1, `Inputs` 2, `Selector Bits` 1,
+  `splitterSpreading` 1.
+- **Splitter shorthand.** `b*n` means n ports of b bits (`1*8` = eight
+  single bits, `4*2` = two nibbles). `dlc/facts/splitter.py::split_ports`
+  expands it for the width parser and for the pin table. Before, a file
+  using it could not be analysed at all (`ValueError`).
+- **Custom shape.** A circuit whose settings choose the shape `CUSTOM`
+  and carry a drawn `customShape` names the position of each pin itself;
+  `netlist._custom_pin_specs` uses those positions. `CUSTOM` without a
+  drawn shape falls back to the plain box, as in Digital. `LAYOUT` was
+  already handled. `DIL` and `MINIMIZED` are not modelled.
+- **Three-state bus.** A ROM that is not selected lets go of its output,
+  so several ROM outputs on one wire are legal in Digital. DLC has no
+  model for a shared wire; it now reports one "Not supported yet" card
+  for that wire instead of "Multiple drivers", and the summary no longer
+  counts that wire as a multi-driver net.
+- **ROM contents are hex.** Digital writes the words of a ROM in hex
+  whatever number format the ROM is set to show (`intFormat` changes the
+  display only). DLC read them in the display format, so a ROM shown in
+  decimal or binary was replayed with wrong words (`10` read as 10 or 2
+  instead of 16) and could fail the ROM check against the registered
+  contents. `simulator._rom_words`, `inject._data_words` and the ROM
+  facts now always read hex.
+- **Mirrored transistor.** `mirror` flips an NFET or PFET top to bottom;
+  the pin table ignored it and a mirrored transistor got a false
+  "undriven input".
+- **Register with an inverted input.** An inverted D, C or en sits one
+  grid step further left (as on a gate). The pins are now placed right.
+  The evaluator has no model for an inverted clock, enable or data input,
+  so such a register is reported as "Not supported yet".
+- **Barrel shifter.** The shift input is as wide as Digital makes it:
+  enough bits to count from 0 to `Bits` (2 bits for a 2-bit shifter, 6
+  for 32), one more when `barrelSigned`. A signed, negative amount shifts
+  the other way; the evaluator now does the same.
+- **A splitter definition DLC cannot read** (`4;4`, `4 4`) no longer
+  stops Layer 1 with an exception: the width of that splitter is simply
+  unknown. Digital reports the definition itself when the tests run.
+- `tests/test_evaluator_against_digital.py` lets Digital judge DLC's
+  computed values for these components: 12 shifter variants, the ROM in
+  four display formats, the bit extender and the splitter at their
+  defaults.
+
+Not changed, known gaps (each can still give a wrong reading):
+
+- **A wire end near a pin.** DLC still attaches an input pin to a wire
+  end up to one grid step away along its pin row, and an output pin to a
+  free wire end up to 30 away (`_assign_endpoints_to_pins`). Digital
+  attaches only at the exact position. This predates the recorded pin
+  table and now mostly hides real "wire does not reach the pin" mistakes;
+  it can also invent a short between a stray wire end and an unused
+  output. Removing it changes how every connection is decided, so it
+  needs its own pass with `oracle.py check` on real lab files.
+- No finding when the two sides of a splitter do not add up (Digital
+  refuses it and says so).
+- Tunnel names are compared untrimmed (Digital's editor trims them, so
+  only a hand-edited file differs).
+- A custom shape that lacks a pin: Digital refuses the instance, DLC
+  drops the pin silently.
+- Seven-segment display with "common cathode": the extra pin `cc` is not
+  in the pin table.
+- Subcircuit shapes `DIL` and `MINIMIZED` are not modelled.
+- The three-state bus card has no translation yet.
+
+### Checking DLC against Digital
+
+    uv run python scripts/digital_oracle/oracle.py check <folder or file>
+
+prints, per file, whether DLC places every pin and builds every net
+exactly as Digital does. State after this change, Digital v0.31:
+
+- `data/sample_circuits`: 85 of 88 the same; the other 3 are the fixtures
+  with a missing subcircuit file.
+- Digital's own 189 `examples`: 162 the same (138 before). The 27 others
+  use a component DLC does not model or a chip from Digital's library.
+- Of Digital's 321 shipped circuits, 95 use only modelled components
+  (86 could be counted before; 59 files could not be read). 4 of the 95
+  need library chips, 1 is the three-state bus. On the remaining 90:
+  wiring identical to Digital on all 90; Digital
+  itself refuses 1 and DLC reports an error on it; DLC reports an error
+  on 18 that Digital accepts, all from two deliberate rules (17 feedback
+  loops through gates, 1 duplicated In/Out labels); DLC misses none.
+  Before the change 32 of 86 had an error finding, 8 of them false.
+
+`oracle.py record tests/fixtures/digital_v0_31_pins.json` rewrites the
+recorded pin positions; it now includes splitters left at their defaults,
+the `b*n` shorthand, mirrored transistors and registers with inverted
+inputs.
 
 ## Parser scope policy
 

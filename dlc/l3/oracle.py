@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from dlc.parser import defaults
 from dlc.parser.dig_parser import parse_dig_file
 from dlc.testing.spec import TestSpec, extract_test_specs, _tokenize, _strip_inline_comment
 from dlc.testing.runner import find_digital_jar, per_row_run_auto
@@ -223,7 +224,7 @@ def find_program_rom(
              if w.strip()]
     ab = re.search(r"<string>AddrBits</string>\s*<int>(\d+)</int>",
                    elem_m.group(0))
-    addr_bits = int(ab.group(1)) if ab else 10
+    addr_bits = int(ab.group(1)) if ab else defaults.ROM_ADDR_BITS
     start = elem_m.start() + dm.start(2)
     end = elem_m.start() + dm.end(2)
     return words, addr_bits, (start, end)

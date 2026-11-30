@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 
 from dlc.parser.models import Component
+from dlc.parser import defaults
 from dlc.parser.pin_geometry import get_pin_specs, inverted_input_names
 
 
@@ -205,8 +206,8 @@ def _priority_svg(comp: Component, fill: str) -> dict | None:
 
 def _splitter_svg(comp: Component, fill: str) -> dict | None:
     from dlc.facts.splitter import parse_splitting
-    in_s = str(comp.attributes.get("Input Splitting", "1"))
-    out_s = str(comp.attributes.get("Output Splitting", "1"))
+    in_s = str(comp.attributes.get("Input Splitting", defaults.INPUT_SPLITTING))
+    out_s = str(comp.attributes.get("Output Splitting", defaults.OUTPUT_SPLITTING))
     try:
         ins = parse_splitting(in_s)
         outs = parse_splitting(out_s)

@@ -249,6 +249,20 @@ def _variants():
             a["mirror"] = True
         yield (f"Splitter_{si.replace(',', '_').replace(' ', '')}__{so.replace(',', '_')}"
                f"_sp{spread}_m{int(mirror)}"), "Splitter", a
+    # settings left at Digital's default are not in the file, and "b*n"
+    # is Digital's shorthand for n ports of b bits
+    for tag, a in (
+            ("Splitter_default", {}),
+            ("Splitter_inonly_1x8", {"Input Splitting": "1*8"}),
+            ("Splitter_outonly_4_4", {"Output Splitting": "4,4"}),
+            ("Splitter_8__1x8", {"Input Splitting": "8", "Output Splitting": "1*8"}),
+            ("Splitter_4x2__8", {"Input Splitting": "4*2", "Output Splitting": "8"}),
+            ("Splitter_2x2_4__1x8", {"Input Splitting": "2*2,4", "Output Splitting": "1*8"})):
+        yield tag, "Splitter", a
+    for el in ("PFET", "NFET"):
+        yield f"{el}_mirrored", el, {"mirror": True}
+    for tag, inv in (("C", ["C"]), ("en", ["en"]), ("D", ["D"]), ("all", ["D", "C", "en"])):
+        yield f"Register_inv{tag}", "Register", {"inverterConfig": inv}
     for el in ("Register", "Comparator", "Add", "BitExtender", "BarrelShifter", "ROM",
                "RegisterFile", "Seven-Seg", "PFET", "NFET", "PullUp", "PullDown", "In",
                "Out", "Tunnel", "Const", "Clock", "Ground", "VDD"):

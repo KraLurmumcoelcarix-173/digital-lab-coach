@@ -3,6 +3,7 @@ Components' pins' bit-width helpers.
 """
 
 from dlc.parser.models import Component
+from dlc.parser import defaults
 from dlc.facts.splitter import parse_splitting
 
 
@@ -13,6 +14,15 @@ def _bits(comp: Component) -> int:
     return int(comp.attributes.get("Bits", _BITS_DEFAULT))
 
 
+def barrel_shift_bits(comp: Component) -> int:
+    """Width of a barrel shifter's shift input, as Digital sizes it:
+    enough bits to count from 0 to Bits, and one more for the sign when
+    the shift amount is signed."""
+    n = max(1, _bits(comp))
+    signed = comp.attributes.get("barrelSigned") in (True, "true", "True")
+    return n.bit_length() + (1 if signed else 0)
+
+
 def _selector_bits(comp: Component) -> int:
     return int(comp.attributes.get("Selector Bits", 1))
 
@@ -20,17 +30,20 @@ def _selector_bits(comp: Component) -> int:
 def _splitter_group_width(comp: Component, pin_name: str) -> int | None:
     if pin_name.startswith("in"):
         idx_str = pin_name[2:]
-        spec = comp.attributes.get("Input Splitting", "1")
+        spec = comp.attributes.get("Input Splitting", defaults.INPUT_SPLITTING)
     elif pin_name.startswith("out"):
         idx_str = pin_name[3:]
-        spec = comp.attributes.get("Output Splitting", "1")
+        spec = comp.attributes.get("Output Splitting", defaults.OUTPUT_SPLITTING)
     else:
         return None
     try:
         idx = int(idx_str)
     except ValueError:
         return None
-    groups = parse_splitting(str(spec))
+    try:
+        groups = parse_splitting(str(spec))
+    except ValueError:
+        return None
     if 0 <= idx < len(groups):
         return groups[idx].width
     return None
@@ -67,10 +80,7 @@ def pin_width(component: Component, pin_name: str) -> int | None:
         if pin_name in ("in", "out"):
             return _bits(component)
         if pin_name == "sh":
-            n = _bits(component)
-            if n <= 2:
-                return 1
-            return n.bit_length()
+            return barrel_shift_bits(component)
         return None
 
     if e == "Multiplexer":
@@ -107,7 +117,8 @@ def pin_width(component: Component, pin_name: str) -> int | None:
         if pin_name in ("Din", "Da", "Db"):
             return _bits(component)
         if pin_name in ("Rw", "Ra", "Rb"):
-            return int(component.attributes.get("AddrBits", 3))
+            return int(component.attributes.get(
+                "AddrBits", defaults.REGISTER_FILE_ADDR_BITS))
         if pin_name in ("we", "C"):
             return 1
         return None
@@ -121,7 +132,7 @@ def pin_width(component: Component, pin_name: str) -> int | None:
 
     if e == "ROM":
         if pin_name == "A":
-            return int(component.attributes.get("AddrBits", _BITS_DEFAULT))
+            return int(component.attributes.get("AddrBits", defaults.ROM_ADDR_BITS))
         if pin_name == "sel":
             return 1
         if pin_name == "D":
@@ -130,9 +141,11 @@ def pin_width(component: Component, pin_name: str) -> int | None:
 
     if e == "BitExtender":
         if pin_name == "in":
-            return int(component.attributes.get("inputBits", _BITS_DEFAULT))
+            return int(component.attributes.get(
+                "inputBits", defaults.BIT_EXTENDER_INPUT_BITS))
         if pin_name == "out":
-            return int(component.attributes.get("outputBits", _BITS_DEFAULT))
+            return int(component.attributes.get(
+                "outputBits", defaults.BIT_EXTENDER_OUTPUT_BITS))
         return None
     
     if e == "Splitter":

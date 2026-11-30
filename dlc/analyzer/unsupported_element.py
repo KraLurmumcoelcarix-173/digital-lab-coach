@@ -1,4 +1,5 @@
 from dlc.analyzer.wire_completeness import Issue, IssueSeverity
+from dlc.parser.pin_geometry import inverted_register_inputs
 
 KIND = "unsupported_element"
 
@@ -17,6 +18,13 @@ def _scan(circuit, known, names, top_indices, seen, is_top):
     seen.add(id(circuit))
     for idx, comp in enumerate(circuit.components):
         name = comp.element_name
+        if name == "Register" and inverted_register_inputs(comp):
+            # the pins are placed right, but the evaluator has no model
+            # for an inverted clock, enable or data input
+            names.add("Register with an inverted input")
+            if is_top:
+                top_indices.append(idx)
+            continue
         if (name in known or name in _ANNOTATIONS
                 or not isinstance(name, str) or name.endswith(".dig")):
             continue

@@ -8,6 +8,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from dlc.parser.models import Circuit
+from dlc.parser import defaults
 from dlc.parser.netlist import NetList, build_netlist
 from dlc.facts.net_width import infer_net_widths
 from dlc.facts.splitter import parse_splitting
@@ -172,8 +173,8 @@ def _eval_priority_encoder(comp, in_vals):
 
 
 def _eval_splitter(comp, in_vals):
-    in_split = str(comp.attributes.get("Input Splitting", "1"))
-    out_split = str(comp.attributes.get("Output Splitting", "1"))
+    in_split = str(comp.attributes.get("Input Splitting", defaults.INPUT_SPLITTING))
+    out_split = str(comp.attributes.get("Output Splitting", defaults.OUTPUT_SPLITTING))
     try:
         in_groups = parse_splitting(in_split)
         out_groups = parse_splitting(out_split)
@@ -231,17 +232,14 @@ def _rom_words(comp) -> list[int]:
     if not isinstance(raw, str):
         raw = "" if raw is None else str(raw)
     tokens = [t for t in raw.replace(",", " ").split() if t]
-    fmt = str(comp.attributes.get("intFormat", "hex") or "hex").lower()
-    base = {"hex": 16, "bin": 2, "oct": 8, "dec": 10, "def": 10}.get(fmt, 16)
 
+    # Digital writes the words in hex whatever number format the ROM is
+    # set to show them in (intFormat only changes the display).
     def _parse_one(t: str) -> int:
         try:
-            return int(t, base)
+            return int(t, 16)
         except ValueError:
-            try:
-                return int(t, 16)
-            except ValueError:
-                return 0
+            return 0
 
     words: list[int] = []
     for t in tokens:
@@ -276,6 +274,13 @@ def _eval_barrel_shifter(comp, in_vals):
     sh = in_vals["sh"]
     direction = str(comp.attributes.get("direction", "left") or "left").lower()
     mode = str(comp.attributes.get("barrelShifterMode", "logical") or "logical").lower()
+    if comp.attributes.get("barrelSigned") in (True, "true", "True"):
+        # a signed shift amount: negative means the other direction
+        sh_bits = max(1, bits).bit_length() + 1
+        sh &= _mask(sh_bits)
+        if (sh >> (sh_bits - 1)) & 1:
+            sh = (1 << sh_bits) - sh
+            direction = "left" if direction == "right" else "right"
     if mode == "rotate" and bits:
         s = sh % bits
         if direction == "right":
@@ -296,8 +301,10 @@ def _eval_barrel_shifter(comp, in_vals):
 def _eval_bitextender(comp, in_vals):
     if "in" not in in_vals:
         return None
-    in_bits = max(1, _as_int(comp.attributes.get("inputBits", 1), 1))
-    out_bits = max(in_bits, _as_int(comp.attributes.get("outputBits", in_bits), in_bits))
+    in_bits = max(1, _as_int(comp.attributes.get(
+        "inputBits", defaults.BIT_EXTENDER_INPUT_BITS), 1))
+    out_bits = max(in_bits, _as_int(comp.attributes.get(
+        "outputBits", defaults.BIT_EXTENDER_OUTPUT_BITS), in_bits))
     x = in_vals["in"] & _mask(in_bits)
     if (x >> (in_bits - 1)) & 1:  # sign bit set -> extend ones
         x |= (~_mask(in_bits)) & _mask(out_bits)
@@ -532,7 +539,9 @@ def simulate(
 
             if is_regfile:
                 bits = _as_int(comp.attributes.get("Bits", 1), 1)
-                abits = _as_int(comp.attributes.get("AddrBits", 3), 3)
+                abits = _as_int(comp.attributes.get(
+                    "AddrBits", defaults.REGISTER_FILE_ADDR_BITS),
+                    defaults.REGISTER_FILE_ADDR_BITS)
                 mem = regfile_state(idx)
                 outs = {}
                 if "Ra" in in_vals:
@@ -660,7 +669,9 @@ def simulate(
                     enabled = bool(net_values[we_net])
                 if enabled:
                     bits = _as_int(comp.attributes.get("Bits", 1), 1)
-                    abits = _as_int(comp.attributes.get("AddrBits", 3), 3)
+                    abits = _as_int(comp.attributes.get(
+                        "AddrBits", defaults.REGISTER_FILE_ADDR_BITS),
+                        defaults.REGISTER_FILE_ADDR_BITS)
                     nxt = dict(cur)
                     nxt[net_values[rw_net] & _mask(abits)] = (
                         net_values[din_net] & _mask(bits))

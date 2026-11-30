@@ -3,6 +3,7 @@ from __future__ import annotations
 import networkx as nx
 
 from dlc.l3.localizer import _active_cone
+from dlc.parser import defaults
 from dlc.sim.simulator import SimResult, _mask
 
 _SKIP = frozenset({"Tunnel", "Testcase", "Rectangle", "Text", "Probe",
@@ -273,8 +274,10 @@ def _step_text(circuit, idx: int, ins: list[dict], outs: list[dict],
         return (f"{name}: compares A = {_pv(ins, 'A')} with B = {_pv(ins, 'B')}: "
                 f"gr = {_pv(outs, 'gr')}, eq = {_pv(outs, 'eq')}, le = {_pv(outs, 'le')}")
     if kind == "BitExtender":
-        in_bits = comp.attributes.get("inputBits", 1)
-        out_bits = comp.attributes.get("outputBits", in_bits)
+        in_bits = comp.attributes.get(
+            "inputBits", defaults.BIT_EXTENDER_INPUT_BITS)
+        out_bits = comp.attributes.get(
+            "outputBits", defaults.BIT_EXTENDER_OUTPUT_BITS)
         return (f"{name}: sign-extends {_pv(ins, 'in')} ({in_bits}-bit) to "
                 f"{_pv(outs, 'out')} ({out_bits}-bit)")
     if kind == "Seven-Seg":

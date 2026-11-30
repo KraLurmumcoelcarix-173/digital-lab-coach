@@ -7,6 +7,7 @@ import networkx as nx
 
 from dlc.analyzer.sequential import _CLOCKED_ELEMENTS as _STATE_ELEMENTS
 from dlc.facts.extractor import extract_facts
+from dlc.parser import defaults
 from dlc.l3.localizer import (_W_LINE, SuspectReport, _net_of_pin,
                               _output_component_index, _witness_from_root,
                               localize, merge_reports)
@@ -37,6 +38,15 @@ _SELECT_NAME_HINTS = frozenset({
     "op", "opcode", "sel", "select", "mode", "ctrl", "control",
     "aluop", "func", "funct", "operation",
 })
+
+
+def _all_single_bits(spec: str) -> bool:
+    from dlc.facts.splitter import split_ports
+    try:
+        ports = split_ports(spec)
+    except ValueError:
+        return False
+    return bool(ports) and all(t == "1" for t in ports)
 
 
 @dataclass
@@ -351,10 +361,9 @@ def selector_line_witness(circuit, netlist, graph, spec, bindings,
         drv_of = {p: d for p, _n, d in lines}
         is_penc = sel_kind == "PriorityEncoder"
         # a Splitter joining single bits: input i is address bit i
-        bit_join = (sel_kind == "Splitter" and all(
-            t.strip() == "1" for t in str(circuit.components[sel_idx]
-                                          .attributes.get("Input Splitting", ""))
-            .split(",")))
+        bit_join = sel_kind == "Splitter" and _all_single_bits(str(
+            circuit.components[sel_idx].attributes.get(
+                "Input Splitting", defaults.INPUT_SPLITTING)))
 
         def lines_for(a: int) -> set[str]:
             if is_penc and f"in_{a}" in pin_names:

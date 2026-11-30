@@ -196,6 +196,29 @@ def _check_multi_drivers(
             continue
         descs = [_pin_descr(circuit, d) for d in drivers]
         loc = (drivers[0]["x"], drivers[0]["y"])
+        if len(drivers) >= 2 and all(
+                d.get("element_name") == "ROM" and d.get("pin_name") == "D"
+                for d in drivers):
+            out.append(Issue(
+                kind="unsupported_element",
+                severity=IssueSeverity.ERROR,
+                title=(
+                    f"Not supported yet: shared three-state bus "
+                    f"({', '.join(descs)})"
+                ),
+                message=(
+                    f"{len(drivers)} ROM outputs share one wire. Digital "
+                    f"allows that as long as only one ROM is selected at a "
+                    f"time, but DLC does not model a shared bus, so it "
+                    f"cannot check or trace this wire. This is a gap in "
+                    f"DLC, not a mistake in your circuit. Layer 2 and "
+                    f"Layer 3 are unavailable here."
+                ),
+                component_indices=bug.component_indices,
+                location=loc,
+                net_id=bug.net_id,
+            ))
+            continue
         test_columns: set[str] = set()
         has_testcase = False
         for comp in circuit.components:

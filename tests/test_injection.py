@@ -189,7 +189,9 @@ def test_data_words_parses_digital_formats():
     assert _data_words("5,6") == [5, 6]
     assert _data_words("5 6 0 0") == [5, 6]
     assert _data_words("2*1f,3") == [31, 31, 3]
-    assert _data_words("10,11", "dec") == [10, 11]
+    # the file holds hex whatever format the ROM is set to show
+    assert _data_words("10,11", "dec") == [0x10, 0x11]
+    assert _data_words("10,11", "bin") == [0x10, 0x11]
     assert _data_words("FEC00213") == [0xFEC00213]
     assert _data_words("") == []
     assert _data_words("0,0,0") == []

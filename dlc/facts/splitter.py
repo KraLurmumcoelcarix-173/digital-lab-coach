@@ -23,6 +23,29 @@ class BitGroup:
             )
 
 
+def split_ports(spec: str) -> list[str]:
+    """One token per port. Digital's shorthand "b*n" stands for n ports
+    of b bits each, so "1*4" is the same as "1,1,1,1"."""
+    ports: list[str] = []
+    for raw in (spec or "").split(","):
+        token = raw.strip()
+        if not token:
+            continue
+        if "*" in token:
+            bits_str, count_str = token.split("*", 1)
+            try:
+                bits = int(bits_str.strip())
+                count = int(count_str.strip())
+            except ValueError as e:
+                raise ValueError(
+                    f"Invalid repeat token {token!r} in splitting {spec!r}"
+                ) from e
+            ports.extend([str(bits)] * max(count, 0))
+        else:
+            ports.append(token)
+    return ports
+
+
 def parse_splitting(spec: str) -> list[BitGroup]:
     if not spec or not spec.strip():
         return []
@@ -30,10 +53,7 @@ def parse_splitting(spec: str) -> list[BitGroup]:
     groups: list[BitGroup] = []
     cursor = 0  
 
-    for raw in spec.split(","):
-        token = raw.strip()
-        if not token:
-            continue
+    for token in split_ports(spec):
         if "-" in token:
             a_str, b_str = token.split("-", 1)
             try:

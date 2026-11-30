@@ -154,36 +154,6 @@ def _collect_wire_endpoints(circuit: Circuit) -> set[tuple[int, int]]:
         eps.add(w.p2.as_tuple())
     return eps
 
-def _midpoint_branches(circuit: Circuit) -> list[tuple[tuple, tuple]]:
-    """
-    Detect T-junctions where one wire's endpoint lands on the interior
-    (strictly between p1 and p2) of another wire.
-    """
-    endpoints = _collect_wire_endpoints(circuit)
-    pairs: list[tuple[tuple, tuple]] = []
-    for w in circuit.wires:
-        a = w.p1.as_tuple()
-        b = w.p2.as_tuple()
-        if a == b:
-            continue
-        if a[1] == b[1]:
-            y = a[1]
-            x_lo, x_hi = (a[0], b[0]) if a[0] < b[0] else (b[0], a[0])
-            for ep in endpoints:
-                if ep == a or ep == b:
-                    continue
-                if ep[1] == y and x_lo < ep[0] < x_hi:
-                    pairs.append((a, ep))
-        elif a[0] == b[0]:
-            x = a[0]
-            y_lo, y_hi = (a[1], b[1]) if a[1] < b[1] else (b[1], a[1])
-            for ep in endpoints:
-                if ep == a or ep == b:
-                    continue
-                if ep[0] == x and y_lo < ep[1] < y_hi:
-                    pairs.append((a, ep))
-    return pairs
-
 def _subcircuit_shape(child, instance=None) -> str:
     # Digital: the box's own "Shape" setting wins unless it is DEFAULT, then
     # the child circuit's setting applies.
@@ -227,11 +197,41 @@ def _layout_pin_specs(child) -> list:
     return pins
 
 
+def _custom_pin_specs(child) -> list | None:
+    # Digital's "Custom" shape (CustomShape): the child circuit names the
+    # position of each pin itself. Without a drawn shape Digital falls back
+    # to the plain box.
+    from dlc.parser.pin_geometry import PinSpec
+    shape = child.attributes.get("customShape")
+    placed = shape.get("pins") if isinstance(shape, dict) else None
+    if not placed:
+        return None
+    pins = []
+    for i, c in enumerate(child.components):
+        if c.is_input() or c.element_name == "Clock":
+            direction = "in"
+        elif c.is_output():
+            direction = "out"
+        else:
+            continue
+        at = placed.get(c.label) if c.label else None
+        if at is None:
+            continue
+        pins.append(PinSpec(name=c.label, offset_x=int(at[0]),
+                            offset_y=int(at[1]), direction=direction))
+    return pins
+
+
 def _subcircuit_pin_specs(child, instance=None) -> list:
 
     from dlc.parser.pin_geometry import PinSpec
-    if _subcircuit_shape(child, instance) == "LAYOUT":
+    shape = _subcircuit_shape(child, instance)
+    if shape == "LAYOUT":
         return _layout_pin_specs(child)
+    if shape == "CUSTOM":
+        custom = _custom_pin_specs(child)
+        if custom is not None:
+            return custom
     width_grid = int(child.attributes.get("Width", _SUBCIRCUIT_DEFAULT_WIDTH_GRID))
     body_width = width_grid * 20
     child_inputs = [
@@ -695,9 +695,6 @@ def build_netlist(circuit: Circuit) -> NetList:
         a = wire.p1.as_tuple()
         b = wire.p2.as_tuple()
         uf.union(a, b)
-
-    for a, x in _midpoint_branches(circuit):
-        uf.union(a, x)
 
     # Step 2: unify tunnel coords that share a NetName.
     tunnel_coords: set[tuple[int, int]] = set()

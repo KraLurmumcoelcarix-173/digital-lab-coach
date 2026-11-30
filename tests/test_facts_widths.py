@@ -75,8 +75,11 @@ def test_barrel_shifter_sh_width():
     assert pin_width(_mk("BarrelShifter", Bits=8), "sh") == 4
     assert pin_width(_mk("BarrelShifter", Bits=32), "sh") == 6
     assert pin_width(_mk("BarrelShifter", Bits=1), "sh") == 1
-    assert pin_width(_mk("BarrelShifter", Bits=2), "sh") == 1
+    # Digital sizes the shift input to count from 0 to Bits (2 bits for a
+    # 2-bit shifter) and adds a sign bit when the amount is signed.
+    assert pin_width(_mk("BarrelShifter", Bits=2), "sh") == 2
     assert pin_width(_mk("BarrelShifter", Bits=4), "sh") == 3
+    assert pin_width(_mk("BarrelShifter", Bits=8, barrelSigned=True), "sh") == 5
 
 
 def test_mux_data_pins_use_bits_sel_uses_selector_bits():
